@@ -143,3 +143,4 @@ dl.info dd { margin: 0; font-weight: 600; white-space: pre-line; }
 .b-no_reply { background: #f1f0f5; color: #6b6880; }
 .b-completed { background: #ece8f7; color: #32255D; }
 .b-withdrawn { background: #fff4e5; color: #b54708; }
+.b-postponed { background: #fef7c3; color: #854a0e; }

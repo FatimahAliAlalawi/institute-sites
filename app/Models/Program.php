@@ -34,19 +34,29 @@ class Program extends Model
      */
     public const OPS_STEPS = [
         'register' => ['تسجيل المتدرب', 'استمارة إلكترونية أو حضور مباشر', 'trainee', null],
-        'invoice' => ['إنشاء الفاتورة', 'مباشرة بعد التسجيل', 'trainee', null],
-        'invoice_sent' => ['إرسال الفاتورة + رابط المجموعة', 'في رسالة واحدة للمتدرب', 'trainee', null],
-        'profile' => ['إكمال بيانات المتدرب', 'رابط يكمل فيه الاسم الرباعي والهوية والميلاد (يُرسل تلقائيًا بالإيميل بعد الدفع)', 'trainee', null],
-        'welcome' => ['رسالة ترحيبية', 'ترحيب بالمتدرب هاتفيًا', 'trainee', null],
+        'invoice' => ['إنشاء الفاتورة', 'اكتب رقم الفاتورة في خانة المتدرب بالجدول', 'trainee', null],
+        'invoice_sent' => ['إرسال الفاتورة', 'رسالة التأكيد ورقم الفاتورة للمتدرب', 'trainee', null],
+        'group' => ['الإضافة لمجموعة الدورة', 'إضافة المتدرب لمجموعة الواتساب وإرسال الرابط له', 'trainee', null],
+        'welcome' => ['الرسائل الترحيبية', 'ترحيب بالمتدرب (واتساب أو اتصال)', 'trainee', null],
+        'bags' => ['تجهيز الحقائب', 'الحقائب التدريبية والملازم لكل المتدربين', 'course', -3],
+        'room' => ['تجهيز القاعة', 'تجهيز المكان والأجهزة', 'course', -3],
         'prep_sheet' => ['إنشاء جدول التحضير', 'ومشاركته مع المدربين', 'course', -3],
-        'room' => ['تجهيز القاعة والملازم', 'تجهيز المكان والمواد', 'course', -3],
         'reminder_1d' => ['رسالة تذكير', 'تذكير المتدربين قبل الدورة بيوم', 'trainee', -1],
+        'profile' => ['إكمال بيانات المتدرب', 'رابط الاسم الرباعي (عربي وإنجليزي) والهوية والميلاد والجنسية والمؤهل: يُرسل تلقائيًا بالإيميل يوم بداية الدورة، وواتساب بضغطة', 'trainee', 0],
         'reminder_am' => ['تذكير صباح الدورة', 'تذكير المتدربين صباح يوم الدورة', 'trainee', 0],
-        'tvtc' => ['إضافة الأسماء في المؤسسة', 'في المؤسسة العامة للتدريب التقني والمهني', 'trainee', 0],
+        'tvtc' => ['إضافة الأسماء في المؤسسة', 'صدّر «ملف المؤسسة» من أسفل الصفحة وارفعه في المؤسسة العامة للتدريب التقني والمهني', 'trainee', 0],
     ];
 
     /** خطوات المتدرب التي تُؤشَّر يدويًا (التسجيل نفسه = حالة «مقبول») */
-    public const TRAINEE_STEPS = ['invoice', 'invoice_sent', 'profile', 'welcome', 'reminder_1d', 'reminder_am', 'tvtc'];
+    public const TRAINEE_STEPS = ['invoice', 'invoice_sent', 'group', 'welcome', 'reminder_1d', 'profile', 'reminder_am', 'tvtc'];
+
+    /** مدة الاشتراك: تُحسب من تاريخ بداية الدورة */
+    public const SUBSCRIPTIONS = [
+        '1m' => 'شهر',
+        '2m' => 'شهرين',
+        '6m' => '6 أشهر',
+        'renew2m' => 'مستمرة — تتجدد كل شهرين',
+    ];
 
     /** رسائل بعد بدء الدورة تُتابع في نفس الجدول */
     public const AFTER_STEPS = ['pre_test' => 'الاختبار القبلي', 'attendance' => 'تقرير الحضور', 'post_test' => 'الاختبار البعدي', 'thanks' => 'الشكر بعد الدورة'];
@@ -68,6 +78,7 @@ class Program extends Model
         'plan_status', 'plan_approved_by', 'plan_approved_at', 'ad_status', 'ad_approved_by', 'ad_approved_at', 'approval_note',
         'schedule_days', 'schedule_time', 'trainer_name', 'group_link', 'ops', 'trainer_admin_id', 'sessions',
         'pre_test_open', 'post_test_open', 'plan_baseline_date', 'plan_exec', 'plan_exec_note',
+        'subscription', 'tvtc_file', 'tvtc_file_name', 'tvtc_uploaded_at', 'tvtc_uploaded_by',
     ];
 
     /** أيام الأسبوع بترتيب الأسبوع السعودي (رقم Carbon => الاسم) */
@@ -79,6 +90,7 @@ class Program extends Model
         'ops' => 'array',
         'sessions' => 'array',
         'plan_baseline_date' => 'date',
+        'tvtc_uploaded_at' => 'datetime',
         'pre_test_open' => 'boolean',
         'post_test_open' => 'boolean',
         'plan_approved_at' => 'datetime',
@@ -302,6 +314,47 @@ class Program extends Model
         }
 
         return 'https://wa.me/'.$digits.'?text='.rawurlencode('استفسار عن: '.$this->title);
+    }
+
+    /**
+     * عدّاد الاشتراك من تاريخ بداية الدورة، أو null إن لم تُحدد مدة.
+     *
+     * @return array{label:string,start:\Illuminate\Support\Carbon,end:\Illuminate\Support\Carbon,days_left:int,total:int,pct:int,cycle:?int,state:string}|null
+     */
+    public function subscriptionState(?\Illuminate\Support\Carbon $now = null): ?array
+    {
+        if (! isset(self::SUBSCRIPTIONS[$this->subscription ?? '']) || ! $this->start_date) {
+            return null;
+        }
+        $now = ($now ?? now())->copy()->startOfDay();
+        $start = $this->start_date->copy()->startOfDay();
+        $cycle = null;
+        if ($this->subscription === 'renew2m') {
+            // الدورة الحالية من دورات التجديد (كل شهرين)
+            $cycle = 1;
+            $end = $start->copy()->addMonthsNoOverflow(2);
+            while ($end->lte($now) && $cycle < 120) {
+                $start = $end->copy();
+                $end = $start->copy()->addMonthsNoOverflow(2);
+                $cycle++;
+            }
+        } else {
+            $end = $start->copy()->addMonthsNoOverflow(['1m' => 1, '2m' => 2, '6m' => 6][$this->subscription]);
+        }
+        $total = max(1, $start->diffInDays($end));
+        $left = $now->lt($start) ? $total : max(0, (int) $now->diffInDays($end, false));
+        $state = $now->lt($start) ? 'upcoming' : ($left === 0 ? 'ended' : ($left <= 7 ? 'ending' : 'active'));
+
+        return [
+            'label' => self::SUBSCRIPTIONS[$this->subscription],
+            'start' => $start, 'end' => $end, 'days_left' => (int) $left, 'total' => (int) $total,
+            'pct' => (int) round(100 * ($total - $left) / $total), 'cycle' => $cycle, 'state' => $state,
+        ];
+    }
+
+    public function assessments()
+    {
+        return $this->hasMany(ProgramAssessment::class);
     }
 
     /** المسؤولون عن خطوة: من الدورة نفسها، وإلا الافتراضي من الإعدادات */

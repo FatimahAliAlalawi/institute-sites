@@ -111,9 +111,17 @@ class RegistrationController extends Controller
             $data['follow_up_at'] = $this->defaultFollowUp($data['status']);
         }
 
+        // المؤجّل: نسجّل وقت التأجيل لتذكيره بأول دورة جديدة من نفس التصنيف
+        if ($data['status'] === 'postponed' && $registration->status !== 'postponed') {
+            $data['postponed_at'] = now();
+            $data['postpone_offers'] = null;
+        } elseif ($data['status'] !== 'postponed' && $registration->status === 'postponed') {
+            $data['postponed_at'] = null;
+        }
+
         $registration->update($data);
 
-        // بعد الدفع: رابط إكمال البيانات بالإيميل تلقائيًا
+        // رابط إكمال البيانات يُرسل بالإيميل تلقائيًا يوم بداية الدورة (فورًا إن كانت بدأت)
         $profileSent = $becomesSeat && \App\Support\ProfileRequests::send($registration->fresh('program'));
 
         $msg = $autoAccepted
@@ -121,8 +129,13 @@ class RegistrationController extends Controller
             : 'تم حفظ المتابعة.';
         if ($profileSent) {
             $msg .= ' أُرسل له رابط إكمال البيانات بالإيميل.';
+        } elseif ($becomesSeat && ! $registration->profile_done_at && $program?->start_date?->isFuture()) {
+            $msg .= ' رابط إكمال البيانات يُرسل له تلقائيًا يوم بداية الدورة.';
         } elseif ($becomesSeat && ! $registration->profile_done_at) {
             $msg .= ' أرسل له رابط إكمال البيانات واتساب من صفحة الطلب.';
+        }
+        if ($data['status'] === 'postponed') {
+            $msg = 'تم حفظه كمؤجّل. يظهر في «تشغيل الدورة» لأي دورة جديدة من نفس التصنيف مع رسالة تذكير جاهزة.';
         }
         if ($becomesSeat && $program && $program->closeIfFull()) {
             $msg .= ' اكتملت مقاعد «'.$program->title.'» فأُغلق التسجيل فيها تلقائيًا.';
@@ -149,10 +162,10 @@ class RegistrationController extends Controller
         return response()->streamDownload(function () use ($rows, $extraColumns) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, array_merge(['#', 'التاريخ', 'الاسم', 'الجوال', 'الهوية', 'تاريخ الميلاد', 'البريد', 'المدينة', 'الجنس', 'المؤهل', 'الحالة الوظيفية', 'البرنامج', 'الحالة', 'المصدر', 'موعد المتابعة', 'رقم الفاتورة', 'تأكيد الحضور', 'كود الخصم المرسل', 'ملاحظات المتقدم', 'ملاحظات الإدارة'], array_values($extraColumns)));
+            fputcsv($out, array_merge(['#', 'التاريخ', 'الاسم', 'الاسم بالإنجليزي', 'الجنسية', 'الجوال', 'الهوية', 'تاريخ الميلاد', 'البريد', 'المدينة', 'الجنس', 'المؤهل', 'الحالة الوظيفية', 'البرنامج', 'الحالة', 'المصدر', 'موعد المتابعة', 'رقم الفاتورة', 'تأكيد الحضور', 'كود الخصم المرسل', 'ملاحظات المتقدم', 'ملاحظات الإدارة'], array_values($extraColumns)));
             foreach ($rows as $r) {
                 fputcsv($out, array_merge([
-                    $r->id, $r->created_at->format('Y-m-d H:i'), $r->name, $r->phone, $r->national_id, $r->birth_date?->format('Y-m-d'), $r->email, $r->city, $r->gender,
+                    $r->id, $r->created_at->format('Y-m-d H:i'), $r->name, $r->name_en, $r->nationality_label, $r->phone, $r->national_id, $r->birth_date?->format('Y-m-d'), $r->email, $r->city, $r->gender,
                     $r->qualification, $r->employment_status, $r->program?->title ?? 'تسجيل عام', $r->status_label,
                     $r->source, $r->follow_up_at?->format('Y-m-d'), $r->invoice_no, $r->attendance_label, $r->coupon_code,
                     $r->notes, $r->admin_notes,

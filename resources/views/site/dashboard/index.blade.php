@@ -9,6 +9,22 @@
         <div><b>{{ $stats['certificates'] }}</b><span>شهادة</span></div>
     </div>
 
+    @foreach ($memberships ?? [] as $m)
+        @php($sub = $m->program->subscriptionState())
+        <div class="panel" style="border-color:{{ $sub['state'] === 'ending' || $sub['state'] === 'ended' ? '#d92d20' : 'var(--primary)' }}">
+            <h3 style="margin-top:0"><i class="fa-regular fa-hourglass-half"></i> اشتراكك في {{ $m->program->title }} <span class="muted" style="font-size:14px">({{ $sub['label'] }})</span></h3>
+            @if ($sub['state'] === 'upcoming')
+                <p style="margin:0">يبدأ {{ $sub['start']->translatedFormat('l j F Y') }}.</p>
+            @elseif ($sub['state'] === 'ended')
+                <p style="margin:0;color:#b42318">انتهى في {{ $sub['end']->translatedFormat('j F Y') }}. للتجديد تواصل معنا.</p>
+            @else
+                <p style="margin:0"><b style="font-size:28px">{{ $sub['days_left'] }}</b> يوم متبقي — ينتهي {{ $sub['end']->translatedFormat('l j F Y') }}@if ($sub['cycle']) (الدورة {{ $sub['cycle'] }}، تتجدد كل شهرين)@endif</p>
+                <div style="height:8px;background:#eee;border-radius:9px;margin-top:8px"><div style="height:8px;border-radius:9px;width:{{ $sub['pct'] }}%;background:{{ $sub['state'] === 'ending' ? '#d92d20' : 'var(--primary)' }}"></div></div>
+            @endif
+            @if ($m->test_token)<p style="margin:8px 0 0"><a href="{{ $m->profileUrl() }}">بياناتي وتقييماتي في الدورة</a></p>@endif
+        </div>
+    @endforeach
+
     @if ($upcoming->isNotEmpty())
         <div class="panel" style="border-color:var(--accent)">
             <h3 style="margin-top:0"><i class="fa-solid fa-video"></i> محاضراتك المباشرة القادمة</h3>

@@ -155,6 +155,7 @@ class ProgramController extends Controller
             'location' => 'nullable|string|max:190',
             'mode' => ['required', Rule::in(Program::MODES)],
             'seats' => 'nullable|integer|min:0|max:100000',
+            'subscription' => ['nullable', Rule::in(array_keys(Program::SUBSCRIPTIONS))],
             'price' => 'nullable|numeric|min:0|max:9999999',
             'sale_price' => 'nullable|numeric|min:0|max:9999999',
             'start_date' => 'nullable|date',

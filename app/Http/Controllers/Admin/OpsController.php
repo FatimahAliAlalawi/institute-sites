@@ -9,6 +9,8 @@ use App\Models\Registration;
 use App\Models\Setting;
 use App\Support\MailSettings;
 use App\Support\TraineeMessages;
+use App\Support\TvtcExport;
+use App\Support\Uploader;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -19,8 +21,22 @@ class OpsController extends Controller
     {
         [, $full, $mine] = $this->access($request, $program);
         $trainees = $program->registrations()->whereIn('status', Registration::SEAT_STATUSES)->orderBy('name')->get();
+        $postponed = $this->postponed($program);
 
-        return view('admin.programs.ops', compact('program', 'trainees', 'full', 'mine'));
+        return view('admin.programs.ops', compact('program', 'trainees', 'full', 'mine', 'postponed'));
+    }
+
+    /** المؤجّلون الذين ينتظرون دورة من نفس تصنيف هذه الدورة (أو بلا دورة محددة) */
+    protected function postponed(Program $program)
+    {
+        if ($program->start_date && $program->start_date->lt(now()->subDays(14)->startOfDay())) {
+            return collect();
+        }
+
+        return Registration::with('program')->where('status', 'postponed')
+            ->where(fn ($q) => $q->whereNull('program_id')
+                ->orWhereHas('program', fn ($p) => $p->where('category', $program->category)->whereKeyNot($program->id)))
+            ->orderBy('postponed_at')->get();
     }
 
     /**
@@ -32,7 +48,7 @@ class OpsController extends Controller
     {
         $admin = Admin::with('role')->find($request->session()->get('admin_id'));
         $full = (bool) $admin?->allows('programs');
-        $mine = $admin ? array_values(array_filter(array_keys(Program::OPS_STEPS), fn ($s) => $s !== 'register' && \App\Support\TaskBoard::matches($admin, $program->opsAssignees($s)))) : [];
+        $mine = $admin ? array_values(array_filter(array_keys(Program::OPS_STEPS), fn ($s) => \App\Support\TaskBoard::matches($admin, $program->opsAssignees($s)))) : [];
         abort_unless($full || $mine, 403, 'ما لك مهام في هذه الدورة.');
 
         return [$admin, $full, $mine];
@@ -82,11 +98,25 @@ class OpsController extends Controller
 
         // خطوات كل متدرب
         $checked = (array) $request->input('steps', []);
+        $invoices = (array) $request->input('invoice', []);
+        $canInvoice = $full || in_array('invoice', $mine, true);
         $trainees = $program->registrations()->whereIn('status', Registration::SEAT_STATUSES)->get();
         foreach ($trainees as $t) {
             $steps = $t->steps ?? [];
+            // إنشاء الفاتورة = كتابة رقمها
+            if ($canInvoice && array_key_exists($t->id, $invoices)) {
+                $no = mb_substr(trim((string) $invoices[$t->id]), 0, 60);
+                if ($no !== (string) $t->invoice_no) {
+                    $t->invoice_no = $no !== '' ? $no : null;
+                    if ($no !== '') {
+                        $steps['invoice'] = $stamp;
+                    } else {
+                        unset($steps['invoice']);
+                    }
+                }
+            }
             foreach (array_merge(Program::TRAINEE_STEPS, array_keys(Program::AFTER_STEPS)) as $step) {
-                if (! $full && ! in_array($step, $mine, true)) {
+                if ($step === 'invoice' || (! $full && ! in_array($step, $mine, true))) {
                     continue;
                 }
                 if (! empty($checked[$t->id][$step])) {
@@ -105,7 +135,7 @@ class OpsController extends Controller
     public function email(Request $request, Program $program)
     {
         [, $full, $mine] = $this->access($request, $program);
-        $type = $request->validate(['type' => ['required', Rule::in(array_keys(TraineeMessages::TYPES))]])['type'];
+        $type = $request->validate(['type' => ['required', Rule::in(array_diff(array_keys(TraineeMessages::TYPES), TraineeMessages::SPECIAL))]])['type'];
         abort_unless($full || in_array($type, $mine, true), 403);
 
         if (! TraineeMessages::available($type, $program)) {
@@ -154,7 +184,7 @@ class OpsController extends Controller
     {
         $data = $request->validate([
             'registration_id' => 'required|integer',
-            'type' => ['required', Rule::in(array_keys(TraineeMessages::TYPES))],
+            'type' => ['required', Rule::in(array_diff(array_keys(TraineeMessages::TYPES), TraineeMessages::SPECIAL))],
         ]);
         [$admin, $full, $mine] = $this->access($request, $program);
         abort_unless($full || in_array($data['type'], $mine, true), 403);
@@ -164,5 +194,98 @@ class OpsController extends Controller
         $t->forceFill(['steps' => $steps])->save();
 
         return response()->json(['ok' => true]);
+    }
+
+    /** ملف المؤسسة: نفس قالب المؤسسة وترتيب أعمدتها، لكل متدربي الدورة */
+    public function tvtcExport(Request $request, Program $program)
+    {
+        [, $full, $mine] = $this->access($request, $program);
+        abort_unless($full || in_array('tvtc', $mine, true), 403);
+        abort_unless(class_exists(\ZipArchive::class), 500, 'إضافة ZipArchive غير مفعلة في PHP على الاستضافة.');
+        $trainees = $program->seatRegistrations()->orderBy('name')->get();
+        $path = TvtcExport::build($program, $trainees);
+        $name = 'trainee-registration-'.$program->id.'-'.now()->format('Y-m-d').'.xlsx';
+
+        return response()->download($path, $name, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
+    }
+
+    /** رفع ملف المؤسسة (بعد الإضافة أو كما أرسلته المؤسسة) */
+    public function tvtcUpload(Request $request, Program $program)
+    {
+        [$admin, $full, $mine] = $this->access($request, $program);
+        abort_unless($full || in_array('tvtc', $mine, true), 403);
+        $request->validate(['tvtc_file' => 'required|file|max:20480|mimes:xlsx,xls,csv,pdf,jpg,jpeg,png'], [
+            'tvtc_file.mimes' => 'الملف لازم يكون Excel أو PDF أو صورة.',
+            'tvtc_file.max' => 'حجم الملف أكبر من 20 ميجا.',
+        ], ['tvtc_file' => 'ملف المؤسسة']);
+        $file = $request->file('tvtc_file');
+        Uploader::delete($program->tvtc_file);
+        $program->forceFill([
+            'tvtc_file_name' => mb_substr($file->getClientOriginalName(), 0, 200),
+            'tvtc_file' => Uploader::storePrivate($file, 'tvtc'),
+            'tvtc_uploaded_at' => now(),
+            'tvtc_uploaded_by' => $admin?->name ?: $admin?->username,
+        ])->save();
+
+        return back()->with('status', 'تم رفع ملف المؤسسة.');
+    }
+
+    public function tvtcDownload(Request $request, Program $program)
+    {
+        $this->access($request, $program);
+        $path = $program->tvtc_file ? Uploader::privatePath($program->tvtc_file) : null;
+        abort_unless($path, 404);
+
+        return response()->download($path, $program->tvtc_file_name ?: basename($path));
+    }
+
+    /** إرسال تذكير المؤجّلين بالإيميل (لمن لم يُذكَّر بهذه الدورة) */
+    public function postponedEmail(Request $request, Program $program)
+    {
+        $this->access($request, $program);
+        if (! MailSettings::configured()) {
+            return back()->withErrors(['type' => 'إعدادات البريد غير مكتملة: الإعدادات ← البريد الإلكتروني.']);
+        }
+        $sent = 0;
+        $noEmail = 0;
+        foreach ($this->postponed($program) as $r) {
+            if (isset($r->postpone_offers[$program->id])) {
+                continue;
+            }
+            if (! filled($r->email)) {
+                $noEmail++;
+                continue;
+            }
+            try {
+                MailSettings::apply();
+                \Illuminate\Support\Facades\Mail::to($r->email, $r->name)->send(new \App\Mail\TraineeMessage(
+                    TraineeMessages::subject('postponed', $program), TraineeMessages::render('postponed', $r, $program)));
+                $this->offer($r, $program, 'إيميل');
+                $sent++;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return back()->with('status', 'أُرسل تذكير الدورة الجديدة بالإيميل إلى '.$sent.' مؤجّل.'.($noEmail ? ' '.$noEmail.' بدون بريد: أرسل لهم واتساب.' : ''));
+    }
+
+    /** تأشير تذكير المؤجّل عند فتح رسالة واتساب الجاهزة */
+    public function postponedMark(Request $request, Program $program)
+    {
+        [$admin] = $this->access($request, $program);
+        $id = (int) $request->validate(['registration_id' => 'required|integer'])['registration_id'];
+        $r = $this->postponed($program)->firstWhere('id', $id);
+        abort_unless($r, 404);
+        $this->offer($r, $program, ($admin?->name ?: 'موظف').' (واتساب)');
+
+        return response()->json(['ok' => true]);
+    }
+
+    protected function offer(Registration $r, Program $program, string $by): void
+    {
+        $offers = $r->postpone_offers ?? [];
+        $offers[$program->id] = ['at' => now()->format('Y-m-d H:i'), 'by' => $by];
+        $r->forceFill(['postpone_offers' => $offers])->save();
     }
 }

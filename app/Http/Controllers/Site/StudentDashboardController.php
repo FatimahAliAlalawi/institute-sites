@@ -32,7 +32,27 @@ class StudentDashboardController extends Controller
             ->where('starts_at', '>=', now()->subHours(3))->where('starts_at', '<=', now()->addDays(14))
             ->orderBy('starts_at')->get()->filter(fn ($s) => $s->state !== 'ended')->take(5);
 
+        // اشتراكات الدورات الحضورية (حسب الهوية أو البريد أو الجوال) لعدّاد الاشتراك
+        $memberships = \App\Models\Registration::with('program')
+            ->whereIn('status', \App\Models\Registration::SEAT_STATUSES)
+            ->where(function ($q) use ($user) {
+                $q->whereRaw('1 = 0');
+                if (filled($user->national_id)) {
+                    $q->orWhere('national_id', $user->national_id);
+                }
+                if (filled($user->email)) {
+                    $q->orWhere('email', $user->email);
+                }
+                if (filled($user->phone)) {
+                    $q->orWhere('phone', \App\Models\Registration::normalizePhone($user->phone));
+                }
+            })
+            ->latest('id')->limit(10)->get()
+            ->filter(fn ($r) => $r->program && $r->program->subscriptionState())
+            ->unique('program_id')->values();
+
         return view('site.dashboard.index', [
+            'memberships' => $memberships,
             'upcoming' => $upcoming,
             'enrollments' => $enrollments,
             'stats' => [

@@ -79,6 +79,16 @@
                     <div class="hint">يُغلق التسجيل تلقائيًا عند اكتمالها.@if ($program->exists) محجوز الآن: {{ $program->seats_taken }}.@endif</div>
                 </div>
                 <div class="field">
+                    <label for="subscription">مدة الاشتراك (عدّاد المتدرب)</label>
+                    <select id="subscription" name="subscription">
+                        <option value="">بدون — دورة قصيرة</option>
+                        @foreach (\App\Models\Program::SUBSCRIPTIONS as $k => $label)
+                            <option value="{{ $k }}" @selected(old('subscription', $program->subscription) === $k)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <div class="hint">يبدأ العدّاد من تاريخ بداية الدورة، ويظهر للمتدرب في رابطه ولوحته وللإدارة في «تشغيل الدورة».</div>
+                </div>
+                <div class="field">
                     <label for="location">المكان</label>
                     <input type="text" id="location" name="location" value="{{ old('location', $program->location) }}">
                 </div>

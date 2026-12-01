@@ -7,6 +7,7 @@
     <a href="{{ route('admin.course-attendance.ics', ['program' => $program->id]) }}" class="btn"><i class="fa-regular fa-calendar-plus"></i> أضف للتقويم</a>
     <a href="{{ route('admin.course-attendance.tests', $program) }}" class="btn"><i class="fa-solid fa-file-pen"></i> الاختبار القبلي والبعدي</a>
     <a href="{{ route('admin.course-attendance.files', $program) }}" class="btn"><i class="fa-solid fa-folder-open"></i> الخطط والتقارير</a>
+    <a href="{{ route('admin.course-attendance.assessments', $program) }}" class="btn"><i class="fa-solid fa-star-half-stroke"></i> تقييم المتدربين</a>
     @if (isset($currentAdmin) && $currentAdmin->allows('programs'))
         <a href="{{ route('admin.programs.ops', $program) }}" class="btn"><i class="fa-solid fa-list-check"></i> تشغيل الدورة</a>
     @endif
@@ -54,7 +55,7 @@
         <input type="hidden" name="date" value="{{ $date }}">
         <h2>{{ \Illuminate\Support\Carbon::parse($date)->translatedFormat('l j F Y') }}</h2>
         @if ($trainees->isEmpty())
-            <div class="empty">لا يوجد متدربون مقبولون في هذه الدورة.</div>
+            <div class="empty">لا يوجد متدربون مقبولون في هذه الدورة. <a href="#import">أضفهم دفعة واحدة من ملف Excel</a>.</div>
         @else
             <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
                 <button type="button" class="btn btn-sm" onclick="document.querySelectorAll('input[value=present]').forEach(i=>i.checked=true)"><i class="fa-solid fa-check-double"></i> الكل حاضر</button>
@@ -81,4 +82,25 @@
             <div class="form-foot sticky-foot"><button class="btn btn-primary" type="submit"><i class="fa-regular fa-floppy-disk"></i> حفظ التحضير</button></div>
         @endif
     </form>
+
+    <div class="card" id="import">
+        <h2><i class="fa-solid fa-file-excel"></i> إضافة المتدربين من ملف Excel (دفعة واحدة)</h2>
+        @if (session('import_problems'))
+            <div class="alert alert-error">@foreach (session('import_problems') as $p)<div>{{ $p }}</div>@endforeach</div>
+        @endif
+        @error('file')<div class="alert alert-error">{{ $message }}</div>@enderror
+        <ol class="sub" style="margin-top:0;padding-inline-start:1.2em">
+            <li>نزّل النموذج: نفس أعمدة ملف المؤسسة (الهوية، الاسم الأول… الأخير، الميلاد، النوع، الجنسية، المؤهل، البريد، الجوال، الاسم بالإنجليزي)، وفيه متدربو الدورة الحاليون.</li>
+            <li>أضف المتدربين الجدد تحت العناوين (كل متدرب في صف). الضروري: الاسم + الجوال أو الهوية.</li>
+            <li>ارفع الملف: يُضافون للدورة كـ «مقبول» ويظهرون في التحضير مباشرة. الموجود سابقًا (نفس الهوية أو الجوال) تُحدَّث بياناته ولا يتكرر.</li>
+        </ol>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+            <a href="{{ route('admin.course-attendance.trainees-template', $program) }}" class="btn"><i class="fa-solid fa-download"></i> تنزيل النموذج</a>
+            <form method="post" enctype="multipart/form-data" action="{{ route('admin.course-attendance.trainees-import', $program) }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+                @csrf
+                <div class="field" style="margin:0"><label for="trainees_file">ملف المتدربين (xlsx أو csv)</label><input type="file" id="trainees_file" name="file" accept=".xlsx,.csv" required></div>
+                <button class="btn btn-primary"><i class="fa-solid fa-upload"></i> رفع وإضافة</button>
+            </form>
+        </div>
+    </div>
 @endsection
