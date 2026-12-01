@@ -79,6 +79,22 @@ class TaskBoard
                 ]);
             }
 
+            // المؤجّلون: لمسؤول «تسجيل المتدرب» — تذكيرهم بدورة جديدة من نفس التصنيف قبل بدايتها
+            if ($p->start_date && $p->start_date->gte($today) && static::matches($admin, $p->opsAssignees('register'))) {
+                $waiting = Registration::where('status', 'postponed')
+                    ->where(fn ($q) => $q->whereNull('program_id')->orWhereHas('program', fn ($w) => $w->where('category', $p->category)->whereKeyNot($p->id)))
+                    ->get()->filter(fn (Registration $r) => ! isset($r->postpone_offers[$p->id]))->count();
+                if ($waiting > 0) {
+                    $tasks->push([
+                        'program' => $p, 'key' => 'postponed', 'title' => 'تذكير المؤجّلين بالدورة',
+                        'detail' => $waiting.' مؤجّل من نفس التصنيف لم يُذكَّر بهذه الدورة — رسالة جاهزة',
+                        'kind' => 'trainee', 'due' => $today->copy(), 'total' => $waiting, 'pending' => $waiting, 'done' => false,
+                        'overdue' => false, 'today' => true,
+                        'link' => route('admin.programs.ops', $p).'#postponed',
+                    ]);
+                }
+            }
+
             // متابعة الغياب: لمسؤول «جدول التحضير» — متدربون على حد الغياب أو تجاوزوه
             if ($trainees->isNotEmpty() && static::matches($admin, $p->opsAssignees('prep_sheet'))) {
                 $flags = $trainees->map(fn (Registration $t) => ProgramAttendance::summaryFor($t, $p)['cert'])->countBy();

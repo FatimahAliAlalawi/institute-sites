@@ -14,6 +14,7 @@ class Registration extends Model
         'no_reply' => 'لم يرد',
         'accepted' => 'مقبول (سجّل ودفع)',
         'completed' => 'أكمل الدورة',
+        'postponed' => 'مؤجّل (يرغب بدورة قادمة)',
         'withdrawn' => 'اعتذر / انسحب',
         'rejected' => 'غير مقبول',
     ];
@@ -34,16 +35,19 @@ class Registration extends Model
 
     public const QUALIFICATIONS = ['ثانوي أو أقل', 'دبلوم', 'بكالوريوس', 'دراسات عليا'];
 
+    /** المؤهل كما في ملف المؤسسة العامة للتدريب التقني والمهني */
+    public const TVTC_QUALIFICATIONS = ['بكالوريوس', 'دبلوم', 'تعليم ثانوي', 'أقل من ابتدائي'];
+
     public const EMPLOYMENT = ['باحث عن عمل', 'موظف قطاع خاص', 'موظف قطاع حكومي', 'موظف قطاع غير ربحي', 'طالب'];
 
     protected $fillable = [
         'program_id', 'name', 'phone', 'email', 'city', 'gender', 'qualification',
         'employment_status', 'notes', 'status', 'admin_notes', 'ip', 'extra',
         'source', 'follow_up_at', 'invoice_no', 'attendance', 'coupon_code', 'steps', 'import_key',
-        'national_id', 'birth_date', 'profile_done_at',
+        'national_id', 'birth_date', 'profile_done_at', 'name_en', 'nationality', 'postponed_at', 'postpone_offers',
     ];
 
-    protected $casts = ['extra' => 'array', 'follow_up_at' => 'date', 'steps' => 'array', 'birth_date' => 'date', 'profile_done_at' => 'datetime'];
+    protected $casts = ['extra' => 'array', 'follow_up_at' => 'date', 'steps' => 'array', 'birth_date' => 'date', 'profile_done_at' => 'datetime', 'postponed_at' => 'datetime', 'postpone_offers' => 'array'];
 
     /** رابط إكمال البيانات بعد الدفع */
     public function profileUrl(): string
@@ -89,6 +93,62 @@ class Registration extends Model
     public function program()
     {
         return $this->belongsTo(Program::class);
+    }
+
+    public function assessments()
+    {
+        return $this->hasMany(ProgramAssessment::class)->latest('id');
+    }
+
+    /**
+     * يقسم الاسم إلى 4 أجزاء (الأول، الثاني، الثالث، الأخير) مع ضم «عبد/أبو/بن» لما بعدها.
+     *
+     * @return array{0:string,1:string,2:string,3:string}
+     */
+    public static function nameParts(?string $name): array
+    {
+        $words = preg_split('/\s+/u', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY);
+        $parts = [];
+        $glue = ['عبد', 'عبدال', 'أبو', 'ابو', 'أبا', 'بن', 'ابن', 'آل', 'ال', 'Abd', 'abd', 'Abdul', 'abdul', 'Al', 'al', 'El', 'el', 'Bin', 'bin', 'Abu', 'abu'];
+        for ($i = 0; $i < count($words); $i++) {
+            $w = $words[$i];
+            while (in_array($w, $glue, true) && isset($words[$i + 1])) {
+                $w .= ' '.$words[++$i];
+            }
+            $parts[] = $w;
+        }
+        $n = count($parts);
+        if ($n === 0) {
+            return ['', '', '', ''];
+        }
+        if ($n === 1) {
+            return [$parts[0], '', '', ''];
+        }
+        if ($n === 2) {
+            return [$parts[0], '', '', $parts[1]];
+        }
+        if ($n === 3) {
+            return [$parts[0], $parts[1], '', $parts[2]];
+        }
+
+        return [$parts[0], $parts[1], implode(' ', array_slice($parts, 2, $n - 3)), $parts[$n - 1]];
+    }
+
+    /** المؤهل بصيغة ملف المؤسسة */
+    public function getTvtcQualificationAttribute(): string
+    {
+        return match ($this->qualification) {
+            'ثانوي أو أقل' => 'تعليم ثانوي',
+            'دراسات عليا' => 'بكالوريوس',
+            null, '' => '',
+            default => $this->qualification,
+        };
+    }
+
+    /** الجنسية، والافتراضي سعودي لمن هويته تبدأ بـ 1 */
+    public function getNationalityLabelAttribute(): string
+    {
+        return (string) ($this->nationality ?: (str_starts_with((string) $this->national_id, '1') ? 'سعودي' : ''));
     }
 
     /** متابعات مستحقة اليوم أو متأخرة */

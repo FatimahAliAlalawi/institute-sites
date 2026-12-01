@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 /** يحوّل الطالب الناقصة بياناته الإلزامية إلى صفحة "أكمل بياناتك" */
 class EnsureProfileComplete
 {
-    protected const ALLOWED = ['logout', 'profile.complete', 'profile.complete.save'];
+    protected const ALLOWED = ['logout', 'dashboard.complete', 'dashboard.complete.save'];
 
     public function handle(Request $request, Closure $next)
     {
@@ -19,7 +19,7 @@ class EnsureProfileComplete
                 redirect()->setIntendedUrl($request->fullUrl());
             }
 
-            return redirect()->route('profile.complete');
+            return redirect()->route('dashboard.complete');
         }
 
         return $next($request);

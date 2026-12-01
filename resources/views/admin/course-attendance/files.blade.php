@@ -5,6 +5,7 @@
 @section('actions')
     <a href="{{ route('admin.course-attendance.show', $program) }}" class="btn"><i class="fa-solid fa-clipboard-check"></i> التحضير</a>
     <a href="{{ route('admin.course-attendance.tests', $program) }}" class="btn"><i class="fa-solid fa-file-pen"></i> الاختبار القبلي والبعدي</a>
+    <a href="{{ route('admin.course-attendance.assessments', $program) }}" class="btn"><i class="fa-solid fa-star-half-stroke"></i> تقييم المتدربين</a>
 @endsection
 
 @php

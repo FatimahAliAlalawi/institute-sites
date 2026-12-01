@@ -14,6 +14,9 @@
                 <dt>الاسم</dt><dd>{{ $registration->name ?: '—' }}</dd>
                 <dt>رقم الهوية</dt><dd dir="ltr" style="text-align:right">{{ $registration->national_id ?: '—' }}</dd>
                 <dt>تاريخ الميلاد</dt><dd>{{ $registration->birth_date?->format('Y-m-d') ?: '—' }}</dd>
+                <dt>الاسم بالإنجليزي</dt><dd dir="ltr" style="text-align:right">{{ $registration->name_en ?: '—' }}</dd>
+                <dt>الجنسية</dt><dd>{{ $registration->nationality_label ?: '—' }}</dd>
+                @if ($registration->status === 'postponed')<dt>مؤجّل منذ</dt><dd>{{ $registration->postponed_at?->format('Y-m-d') ?? '—' }} <span class="sub">— يظهر في «تشغيل الدورة» لأي دورة جديدة من نفس التصنيف</span></dd>@endif
                 @if (in_array($registration->status, \App\Models\Registration::SEAT_STATUSES, true))
                     <dt>إكمال البيانات</dt>
                     <dd>

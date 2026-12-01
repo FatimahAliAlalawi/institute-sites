@@ -9,6 +9,7 @@
     @endif
     <a href="{{ route('admin.course-attendance.tests.export', $program) }}" class="btn"><i class="fa-solid fa-file-excel"></i> تصدير Excel</a>
     <a href="{{ route('admin.course-attendance.files', [$program, 'kind' => 'pre_report']) }}" class="btn"><i class="fa-solid fa-folder-open"></i> رفع تقرير الاختبار</a>
+    <a href="{{ route('admin.course-attendance.assessments', $program) }}" class="btn"><i class="fa-solid fa-star-half-stroke"></i> تقييم المتدربين</a>
 @endsection
 
 @php

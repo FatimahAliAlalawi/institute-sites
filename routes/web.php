@@ -59,8 +59,8 @@ Route::middleware('installed')->group(function () {
 
     Route::middleware(['auth', 'profile.complete'])->group(function () {
         Route::post('/logout', [Site\StudentAuthController::class, 'logout'])->name('logout');
-        Route::get('/dashboard/complete-profile', [Site\StudentDashboardController::class, 'completeProfile'])->name('profile.complete');
-        Route::put('/dashboard/complete-profile', [Site\StudentDashboardController::class, 'saveCompleteProfile'])->name('profile.complete.save');
+        Route::get('/dashboard/complete-profile', [Site\StudentDashboardController::class, 'completeProfile'])->name('dashboard.complete');
+        Route::put('/dashboard/complete-profile', [Site\StudentDashboardController::class, 'saveCompleteProfile'])->name('dashboard.complete.save');
 
         Route::get('/dashboard', [Site\StudentDashboardController::class, 'index'])->name('dashboard');
         Route::get('/dashboard/certificates', [Site\StudentDashboardController::class, 'certificates'])->name('dashboard.certificates');
@@ -99,6 +99,11 @@ Route::middleware('installed')->group(function () {
             Route::post('programs/{program}/ops', [Admin\OpsController::class, 'update'])->name('programs.ops.update');
             Route::post('programs/{program}/ops/email', [Admin\OpsController::class, 'email'])->name('programs.ops.email');
             Route::post('programs/{program}/ops/mark', [Admin\OpsController::class, 'mark'])->name('programs.ops.mark');
+            Route::get('programs/{program}/ops/tvtc', [Admin\OpsController::class, 'tvtcExport'])->name('programs.ops.tvtc');
+            Route::post('programs/{program}/ops/tvtc-file', [Admin\OpsController::class, 'tvtcUpload'])->name('programs.ops.tvtc-file');
+            Route::get('programs/{program}/ops/tvtc-file', [Admin\OpsController::class, 'tvtcDownload'])->name('programs.ops.tvtc-file.download');
+            Route::post('programs/{program}/ops/postponed-email', [Admin\OpsController::class, 'postponedEmail'])->name('programs.ops.postponed-email');
+            Route::post('programs/{program}/ops/postponed-mark', [Admin\OpsController::class, 'postponedMark'])->name('programs.ops.postponed-mark');
             Route::get('course-attendance', [Admin\CourseAttendanceController::class, 'index'])->name('course-attendance.index');
             Route::get('course-attendance/calendar.ics', [Admin\CourseAttendanceController::class, 'ics'])->name('course-attendance.ics');
             Route::get('course-attendance/{program}', [Admin\CourseAttendanceController::class, 'show'])->name('course-attendance.show');
@@ -111,6 +116,14 @@ Route::middleware('installed')->group(function () {
                 Route::post('toggle', 'toggle')->name('.toggle');
                 Route::post('scores', 'scores')->name('.scores');
                 Route::delete('results/{result}', 'reset')->name('.reset');
+            });
+            Route::get('course-attendance/{program}/trainees-template', [Admin\TraineeImportController::class, 'template'])->name('course-attendance.trainees-template');
+            Route::post('course-attendance/{program}/trainees-import', [Admin\TraineeImportController::class, 'import'])->name('course-attendance.trainees-import');
+            Route::prefix('course-attendance/{program}/assessments')->name('course-attendance.assessments')->controller(Admin\ProgramAssessmentController::class)->group(function () {
+                Route::get('/', 'assessments');
+                Route::post('/', 'store')->name('.store');
+                Route::get('{assessment}/file', 'download')->name('.download');
+                Route::delete('{assessment}', 'destroy')->name('.destroy');
             });
             Route::prefix('course-attendance/{program}/files')->name('course-attendance.files')->controller(Admin\ProgramReportController::class)->group(function () {
                 Route::get('/', 'files');

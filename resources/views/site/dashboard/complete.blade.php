@@ -12,7 +12,7 @@
                 @if ($errors->any())
                     <div class="alert alert-error">@foreach ($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>
                 @endif
-                <form class="form" method="post" action="{{ route('profile.complete.save') }}">
+                <form class="form" method="post" action="{{ route('dashboard.complete.save') }}">
                     @csrf
                     @method('PUT')
                     <div class="fields-grid">
