@@ -144,8 +144,18 @@ class RegistrationController extends Controller
         return back()->with('status', $msg);
     }
 
+    /** إيصال التحويل المرفق عند التسجيل (ملف خاص) */
+    public function receipt(Registration $registration)
+    {
+        $path = $registration->payment_receipt ? \App\Support\Uploader::privatePath($registration->payment_receipt) : null;
+        abort_unless($path, 404);
+
+        return response()->file($path);
+    }
+
     public function destroy(Registration $registration)
     {
+        \App\Support\Uploader::delete($registration->payment_receipt);
         $registration->delete();
 
         return redirect()->route('admin.registrations.index')->with('status', 'تم حذف الطلب.');
@@ -162,12 +172,12 @@ class RegistrationController extends Controller
         return response()->streamDownload(function () use ($rows, $extraColumns) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, array_merge(['#', 'التاريخ', 'الاسم', 'الاسم بالإنجليزي', 'الجنسية', 'الجوال', 'الهوية', 'تاريخ الميلاد', 'البريد', 'المدينة', 'الجنس', 'المؤهل', 'الحالة الوظيفية', 'البرنامج', 'الحالة', 'المصدر', 'موعد المتابعة', 'رقم الفاتورة', 'تأكيد الحضور', 'كود الخصم المرسل', 'ملاحظات المتقدم', 'ملاحظات الإدارة'], array_values($extraColumns)));
+            fputcsv($out, array_merge(['#', 'التاريخ', 'الاسم', 'الاسم بالإنجليزي', 'الجنسية', 'الجوال', 'الهوية', 'تاريخ الميلاد', 'البريد', 'المدينة', 'الجنس', 'المؤهل', 'الحالة الوظيفية', 'البرنامج', 'الحالة', 'المصدر', 'طريقة الدفع', 'موعد المتابعة', 'رقم الفاتورة', 'تأكيد الحضور', 'كود الخصم المرسل', 'ملاحظات المتقدم', 'ملاحظات الإدارة'], array_values($extraColumns)));
             foreach ($rows as $r) {
                 fputcsv($out, array_merge([
                     $r->id, $r->created_at->format('Y-m-d H:i'), $r->name, $r->name_en, $r->nationality_label, $r->phone, $r->national_id, $r->birth_date?->format('Y-m-d'), $r->email, $r->city, $r->gender,
                     $r->qualification, $r->employment_status, $r->program?->title ?? 'تسجيل عام', $r->status_label,
-                    $r->source, $r->follow_up_at?->format('Y-m-d'), $r->invoice_no, $r->attendance_label, $r->coupon_code,
+                    $r->source, $r->payment_label, $r->follow_up_at?->format('Y-m-d'), $r->invoice_no, $r->attendance_label, $r->coupon_code,
                     $r->notes, $r->admin_notes,
                 ], array_map(fn ($key) => FormBuilder::plain($r->extra[$key] ?? ''), array_keys($extraColumns))));
             }
