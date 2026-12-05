@@ -118,6 +118,8 @@ Route::middleware('installed')->group(function () {
                 Route::delete('results/{result}', 'reset')->name('.reset');
             });
             Route::get('course-attendance/{program}/trainees-template', [Admin\TraineeImportController::class, 'template'])->name('course-attendance.trainees-template');
+            Route::post('course-attendance/{program}/tvtc-file', [Admin\TraineeImportController::class, 'tvtcUpload'])->name('course-attendance.tvtc-file');
+            Route::get('course-attendance/{program}/tvtc-file', [Admin\TraineeImportController::class, 'tvtcDownload'])->name('course-attendance.tvtc-file.download');
             Route::post('course-attendance/{program}/trainees-import', [Admin\TraineeImportController::class, 'import'])->name('course-attendance.trainees-import');
             Route::prefix('course-attendance/{program}/assessments')->name('course-attendance.assessments')->controller(Admin\ProgramAssessmentController::class)->group(function () {
                 Route::get('/', 'assessments');

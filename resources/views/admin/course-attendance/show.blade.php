@@ -3,6 +3,7 @@
 @section('title', 'تحضير: '.$program->title)
 
 @section('actions')
+    <a href="{{ route('admin.course-attendance.trainees-template', $program) }}" class="btn btn-primary"><i class="fa-solid fa-file-excel"></i> ملف المؤسسة</a>
     <a href="{{ route('admin.course-attendance.index') }}" class="btn"><i class="fa-regular fa-calendar"></i> التقويم</a>
     <a href="{{ route('admin.course-attendance.ics', ['program' => $program->id]) }}" class="btn"><i class="fa-regular fa-calendar-plus"></i> أضف للتقويم</a>
     <a href="{{ route('admin.course-attendance.tests', $program) }}" class="btn"><i class="fa-solid fa-file-pen"></i> الاختبار القبلي والبعدي</a>
@@ -82,6 +83,41 @@
             <div class="form-foot sticky-foot"><button class="btn btn-primary" type="submit"><i class="fa-regular fa-floppy-disk"></i> حفظ التحضير</button></div>
         @endif
     </form>
+
+    @php($incomplete = $trainees->filter(fn ($t) => \App\Support\TvtcExport::missing($t)))
+    <div class="card" id="tvtc">
+        <h2><i class="fa-solid fa-building-columns"></i> ملف المؤسسة العامة للتدريب التقني والمهني</h2>
+        <p class="sub" style="margin-top:0">كامل بيانات متدربي الدورة ({{ $trainees->count() }}) بنفس ملف المؤسسة وترتيب أعمدته: رقم الهوية، الاسم الأول، الثاني، الثالث، الأخير، تاريخ الميلاد (m/d/Y)، النوع، الجنسية، المؤهل، البريد، الجوال، والاسم بالإنجليزي. نزّله وارفعه في المؤسسة كما هو.</p>
+        @if ($incomplete->isNotEmpty())
+            <div class="alert alert-error">
+                <b>{{ $incomplete->count() }} من {{ $trainees->count() }} بياناتهم ناقصة</b> — تظهر خاناتهم فارغة في الملف. أكملها بإرسال «رابط إكمال البيانات» أو بإضافتها في الملف ورفعه من «إضافة المتدربين من Excel» بالأسفل:
+                <ul style="margin:6px 0 0;padding-inline-start:1.2em">
+                    @foreach ($incomplete as $t)
+                        <li>{{ $t->name ?: $t->phone }}: <span class="sub">{{ implode('، ', \App\Support\TvtcExport::missing($t)) }}</span>
+                            <a href="{{ \App\Support\TraineeMessages::whatsappUrl($t, \App\Support\TraineeMessages::render('profile', $t, $program)) }}" target="_blank" rel="noopener" style="color:#128C7E" title="إرسال رابط إكمال البيانات واتساب"><i class="fa-brands fa-whatsapp"></i></a></li>
+                    @endforeach
+                </ul>
+            </div>
+        @elseif ($trainees->isNotEmpty())
+            <div class="alert alert-success" style="margin-bottom:12px"><i class="fa-solid fa-circle-check"></i> بيانات كل المتدربين مكتملة وجاهزة للرفع في المؤسسة.</div>
+        @endif
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+            @if ($trainees->isNotEmpty())
+                <a href="{{ route('admin.course-attendance.trainees-template', $program) }}" class="btn btn-primary"><i class="fa-solid fa-file-excel"></i> تنزيل ملف المؤسسة ({{ $trainees->count() }} متدرب)</a>
+            @endif
+            @if ($program->tvtc_file)
+                <a href="{{ route('admin.course-attendance.tvtc-file.download', $program) }}" class="btn"><i class="fa-solid fa-file-arrow-down"></i> الملف المرفوع: {{ $program->tvtc_file_name }}</a>
+                <span class="sub">رُفع {{ $program->tvtc_uploaded_at?->format('Y-m-d H:i') }} — {{ $program->tvtc_uploaded_by }}</span>
+            @endif
+        </div>
+        <form method="post" enctype="multipart/form-data" action="{{ route('admin.course-attendance.tvtc-file', $program) }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:12px">
+            @csrf
+            <div class="field" style="margin:0"><label for="tvtc_file">{{ $program->tvtc_file ? 'استبدال ملف المؤسسة المرفوع' : 'رفع ملف المؤسسة (بعد رفعه في المؤسسة، للحفظ والرجوع له)' }}</label>
+                <input type="file" id="tvtc_file" name="tvtc_file" accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png" required></div>
+            <button class="btn"><i class="fa-solid fa-upload"></i> رفع</button>
+        </form>
+        @error('tvtc_file')<div class="alert alert-error" style="margin-top:8px">{{ $message }}</div>@enderror
+    </div>
 
     <div class="card" id="import">
         <h2><i class="fa-solid fa-file-excel"></i> إضافة المتدربين من ملف Excel (دفعة واحدة)</h2>
