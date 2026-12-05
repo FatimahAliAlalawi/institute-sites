@@ -18,7 +18,37 @@ class TraineeImportController extends CourseAttendanceController
         abort_unless(class_exists(\ZipArchive::class), 500, 'إضافة ZipArchive غير مفعلة في PHP على الاستضافة.');
         $path = TvtcExport::build($program, $program->seatRegistrations()->orderBy('name')->get());
 
-        return response()->download($path, 'trainees-'.$program->id.'.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
+        return response()->download($path, 'trainee-registration-'.$program->id.'-'.now()->format('Y-m-d').'.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
+    }
+
+    /** رفع ملف المؤسسة (بعد رفعه في المؤسسة أو كما اعتمدته) */
+    public function tvtcUpload(Request $request, Program $program)
+    {
+        $this->authorizeProgram($request, $program);
+        $request->validate(['tvtc_file' => 'required|file|max:20480|mimes:xlsx,xls,csv,pdf,jpg,jpeg,png'], [
+            'tvtc_file.mimes' => 'الملف لازم يكون Excel أو PDF أو صورة.',
+            'tvtc_file.max' => 'حجم الملف أكبر من 20 ميجا.',
+        ], ['tvtc_file' => 'ملف المؤسسة']);
+        $admin = $this->admin($request);
+        $file = $request->file('tvtc_file');
+        \App\Support\Uploader::delete($program->tvtc_file);
+        $program->forceFill([
+            'tvtc_file_name' => mb_substr($file->getClientOriginalName(), 0, 200),
+            'tvtc_file' => \App\Support\Uploader::storePrivate($file, 'tvtc'),
+            'tvtc_uploaded_at' => now(),
+            'tvtc_uploaded_by' => $admin?->name ?: $admin?->username,
+        ])->save();
+
+        return redirect()->to(route('admin.course-attendance.show', $program).'#tvtc')->with('status', 'تم رفع ملف المؤسسة.');
+    }
+
+    public function tvtcDownload(Request $request, Program $program)
+    {
+        $this->authorizeProgram($request, $program);
+        $path = $program->tvtc_file ? \App\Support\Uploader::privatePath($program->tvtc_file) : null;
+        abort_unless($path, 404);
+
+        return response()->download($path, $program->tvtc_file_name ?: basename($path));
     }
 
     public function import(Request $request, Program $program)
