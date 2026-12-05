@@ -143,6 +143,7 @@
                                 <td>
                                     @if ($currentAdmin->allows('registrations'))<a href="{{ route('admin.registrations.show', $t) }}"><b>{{ $t->name }}</b></a>@else<b>{{ $t->name }}</b>@endif
                                     <div class="sub" dir="ltr" style="text-align:right">{{ $t->phone }} @if ($t->invoice_no)· {{ $t->invoice_no }}@endif</div>
+                                    @if ($t->payment_method)<div class="sub"><i class="fa-solid {{ \App\Models\Registration::PAYMENT_METHODS[$t->payment_method][1] ?? 'fa-money-bill' }}"></i> {{ $t->payment_label }}@if ($t->payment_receipt && $currentAdmin->allows('registrations')) · <a href="{{ route('admin.registrations.receipt', $t) }}" target="_blank" rel="noopener">الإيصال</a>@endif</div>@endif
                                     @unless ($t->email)<div class="sub" style="color:#b54708">بدون بريد</div>@endunless
                                     @php($miss = \App\Support\TvtcExport::missing($t))
                                     @if ($miss)<div class="sub" style="color:#b54708" title="ناقص لملف المؤسسة: {{ implode('، ', $miss) }}">البيانات ناقصة ({{ count($miss) }})</div>@endif

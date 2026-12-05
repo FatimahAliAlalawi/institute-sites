@@ -14,6 +14,16 @@
                 <dt>الاسم</dt><dd>{{ $registration->name ?: '—' }}</dd>
                 <dt>رقم الهوية</dt><dd dir="ltr" style="text-align:right">{{ $registration->national_id ?: '—' }}</dd>
                 <dt>تاريخ الميلاد</dt><dd>{{ $registration->birth_date?->format('Y-m-d') ?: '—' }}</dd>
+                @if ($registration->payment_method)
+                    <dt>طريقة الدفع</dt>
+                    <dd><b>{{ $registration->payment_label }}</b>
+                        @if ($registration->payment_receipt)
+                            — <a href="{{ route('admin.registrations.receipt', $registration) }}" target="_blank" rel="noopener"><i class="fa-regular fa-image"></i> عرض الإيصال</a>
+                        @elseif ($registration->payment_method === 'transfer')
+                            <span class="sub">(بدون إيصال)</span>
+                        @endif
+                    </dd>
+                @endif
                 <dt>الاسم بالإنجليزي</dt><dd dir="ltr" style="text-align:right">{{ $registration->name_en ?: '—' }}</dd>
                 <dt>الجنسية</dt><dd>{{ $registration->nationality_label ?: '—' }}</dd>
                 @if ($registration->status === 'postponed')<dt>مؤجّل منذ</dt><dd>{{ $registration->postponed_at?->format('Y-m-d') ?? '—' }} <span class="sub">— يظهر في «تشغيل الدورة» لأي دورة جديدة من نفس التصنيف</span></dd>@endif

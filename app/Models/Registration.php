@@ -35,6 +35,13 @@ class Registration extends Model
 
     public const QUALIFICATIONS = ['ثانوي أو أقل', 'دبلوم', 'بكالوريوس', 'دراسات عليا'];
 
+    /** طريقة الدفع عند التسجيل => [الاسم، الأيقونة] */
+    public const PAYMENT_METHODS = [
+        'cash' => ['كاش (في المعهد)', 'fa-money-bill-wave'],
+        'mada' => ['مدى (في المعهد)', 'fa-credit-card'],
+        'transfer' => ['تحويل بنكي', 'fa-building-columns'],
+    ];
+
     /** المؤهل كما في ملف المؤسسة العامة للتدريب التقني والمهني */
     public const TVTC_QUALIFICATIONS = ['بكالوريوس', 'دبلوم', 'تعليم ثانوي', 'أقل من ابتدائي'];
 
@@ -45,6 +52,7 @@ class Registration extends Model
         'employment_status', 'notes', 'status', 'admin_notes', 'ip', 'extra',
         'source', 'follow_up_at', 'invoice_no', 'attendance', 'coupon_code', 'steps', 'import_key',
         'national_id', 'birth_date', 'profile_done_at', 'name_en', 'nationality', 'postponed_at', 'postpone_offers',
+        'payment_method', 'payment_receipt', 'payment_receipt_name',
     ];
 
     protected $casts = ['extra' => 'array', 'follow_up_at' => 'date', 'steps' => 'array', 'birth_date' => 'date', 'profile_done_at' => 'datetime', 'postponed_at' => 'datetime', 'postpone_offers' => 'array'];
@@ -93,6 +101,11 @@ class Registration extends Model
     public function program()
     {
         return $this->belongsTo(Program::class);
+    }
+
+    public function getPaymentLabelAttribute(): ?string
+    {
+        return $this->payment_method ? (self::PAYMENT_METHODS[$this->payment_method][0] ?? $this->payment_method) : null;
     }
 
     public function assessments()

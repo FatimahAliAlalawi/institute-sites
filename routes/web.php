@@ -154,6 +154,7 @@ Route::middleware('installed')->group(function () {
             Route::post('registrations/import/sync', [Admin\RegistrationImportController::class, 'sync'])->name('registrations.import.sync');
             Route::post('registrations/import/merge', [Admin\RegistrationImportController::class, 'merge'])->name('registrations.import.merge');
             Route::post('registrations/import/upload', [Admin\RegistrationImportController::class, 'upload'])->name('registrations.import.upload');
+            Route::get('registrations/{registration}/receipt', [Admin\RegistrationController::class, 'receipt'])->name('registrations.receipt');
             Route::resource('registrations', Admin\RegistrationController::class)->only(['index', 'create', 'store', 'show', 'update', 'destroy']);
             Route::resource('messages', Admin\MessageController::class)->only(['index', 'show', 'destroy']);
 
